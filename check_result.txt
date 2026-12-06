@@ -1,0 +1,4 @@
+﻿head=%PDF-1.5
+pdf_size=11066919
+txt_size=468344
+images=90

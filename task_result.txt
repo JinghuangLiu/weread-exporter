@@ -1,0 +1,6 @@
+﻿status=done
+progress=100
+stage=å®æ
+files=æç»ªæµé¾å¤´ææ³.txt
+error=
+logs=[INFO] Browser listening on: ws://127.0.0.1:9246/devtools/browser/a7934541-a018-483b-9fdb-0991b81e53ae | [INFO] terminate chrome process... | [INFO] å·²çæ æç»ªæµé¾å¤´ææ³.txt

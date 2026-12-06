@@ -1,0 +1,26 @@
+﻿+ ...  = "utf-8"; python -m weread_exporter -b 64b322d0813ab6cf6g015e11 -o  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([2026-12-06 18:...13ab6cf6g015e11:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[2026-12-06 18:01:29,863][INFO][WeReadWebPage] Launch url https://weread.qq.com/web/bookDetail/64b322d0813ab6cf6g015e11
+Traceback (most recent call last):
+  File "D:\Github\weread-exporter\weread_exporter\__main__.py", line 225, in main
+    return loop.run_until_complete(async_main())
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\base_events.py", 
+line 654, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "D:\Github\weread-exporter\weread_exporter\__main__.py", line 134, in async_main
+    await page.launch(
+  File "D:\Github\weread-exporter\weread_exporter\webpage.py", line 244, in launch
+    chrome: str = self._check_chrome()
+                  ^^^^^^^^^^^^^^^^^^^^
+  File "D:\Github\weread-exporter\weread_exporter\webpage.py", line 208, in _check_chrome
+    raise utils.ChromeNotInstalledError(
+weread_exporter.utils.ChromeNotInstalledError: Please make sure `chrome` is installed, and the install path is added to
+ PATH environment. 
+You can test that with `where chrome` command.
+Fontconfig error: Cannot load default config file: No such file: (null)
+

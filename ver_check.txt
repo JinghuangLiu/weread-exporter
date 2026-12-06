@@ -1,0 +1,26 @@
+﻿python.exe : Exception in thread Thread-1 (_readerthread):
+所在位置 行:445 字符: 268
++ ... eteer',pyppeteer.__version__)"; $out = & python -c $code 2>&1 | Out-S ...
++                                            ~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Exception in th..._readerthread): 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Traceback (most recent call last):
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x
+86_64-none\Lib\threading.py", line 1045, in _bootstrap_inner
+    self.run()
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x
+86_64-none\Lib\threading.py", line 982, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\Users\Administrator\AppData\Roaming\uv\python\cpython-3.11-windows-x
+86_64-none\Lib\subprocess.py", line 1599, in _readerthread
+    buffer.append(fh.read())
+                  ^^^^^^^^^
+  File "<frozen codecs>", line 322, in decode
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xd5 in position 0: invalid
+ continuation byte
+OUT None
+ERR 
+pyppeteer 2.0.0
+

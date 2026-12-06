@@ -1,0 +1,1 @@
+﻿total=459 nonascii=0 first3=64,101,99
