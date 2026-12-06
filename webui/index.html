@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>微信读书导出 · WeRead Exporter</title>
+  <style>
+    /* ============ Design Tokens ============ */
+    :root {
+      /* Brand */
+      --brand: #2bb0a0;
+      --brand-600: #1c9889;
+      --brand-700: #147c70;
+      --brand-soft: #e6f7f4;
+      --brand-2: #5b9bd5;
+      --brand-2-soft: #eaf2fb;
+
+      /* Semantic */
+      --danger: #e23b3b;
+      --danger-soft: #fdecec;
+      --ok: #1ba784;
+      --ok-soft: #e7f7f1;
+      --warn: #d9901a;
+
+      /* Neutrals */
+      --ink: #182236;
+      --ink-2: #43506b;
+      --muted: #8491a8;
+      --line: #e5eaf1;
+      --line-2: #eef2f7;
+      --surface: #ffffff;
+      --surface-2: #f7f9fc;
+      --canvas: #f3f6fa;
+
+      /* Effect */
+      --shadow-sm: 0 1px 3px rgba(24, 34, 54, .05), 0 1px 2px rgba(24, 34, 54, .03);
+      --shadow-md: 0 8px 24px rgba(24, 34, 54, .07), 0 2px 6px rgba(24, 34, 54, .04);
+      --shadow-lg: 0 24px 60px rgba(24, 34, 54, .12), 0 4px 14px rgba(24, 34, 54, .05);
+      --r-sm: 8px;
+      --r-md: 12px;
+      --r-lg: 18px;
+      --r-xl: 24px;
+      --ease: cubic-bezier(.2, .8, .3, 1);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --mono: "SF Mono", "JetBrains Mono", Consolas, Monaco, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      color: var(--ink);
+      background: var(--canvas);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+    }
+    /* Ambient background */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(760px 420px at 12% -8%, rgba(43, 176, 160, .13), transparent 62%),
+        radial-gradient(680px 420px at 92% 4%, rgba(91, 155, 213, .13), transparent 60%),
+        radial-gradient(520px 360px at 78% 96%, rgba(43, 176, 160, .07), transparent 60%);
+      pointer-events: none;
+    }
+
+    .shell { max-width: 900px; margin: 0 auto; padding: 0 24px 72px; }
+
+    /* ============ Header ============ */
+    header { padding: 52px 0 30px; text-align: center; }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 13px;
+      margin-bottom: 18px;
+    }
+    .brand-mark {
+      width: 46px; height: 46px;
+      display: grid; place-items: center;
+      border-radius: 14px;
+      background: linear-gradient(140deg, var(--brand), var(--brand-2));
+      box-shadow: 0 8px 20px rgba(43, 176, 160, .28), inset 0 1px 0 rgba(255,255,255,.4);
+      color: #fff;
+    }
+    .brand-name { font-size: 15px; font-weight: 700; letter-spacing: .04em; color: var(--ink-2); }
+    h1 {
+      font-size: clamp(28px, 5vw, 38px);
+      line-height: 1.25;
+      margin: 0 0 12px;
+      letter-spacing: -.02em;
+      font-weight: 750;
+    }
+    h1 .grad {
+      background: linear-gradient(100deg, var(--brand-700), var(--brand) 55%, var(--brand-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .lede { color: var(--muted); font-size: 15px; margin: 0 auto; max-width: 560px; }
+
+    /* ============ Card ============ */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-xl);
+      padding: 30px 32px;
+      box-shadow: var(--shadow-md);
+      margin-bottom: 22px;
+      animation: rise .5s var(--ease) both;
+    }
+    .card:nth-of-type(2) { animation-delay: .06s; }
+    @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+    .section-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+    .step {
+      width: 26px; height: 26px; flex: none;
+      display: grid; place-items: center;
+      border-radius: 8px;
+      background: var(--brand-soft);
+      color: var(--brand-700);
+      font-size: 13px; font-weight: 700;
+    }
+    .section-title { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+    .section-sub { color: var(--muted); font-size: 13px; margin: 0 0 20px 36px; }
+
+    label.field-label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 9px; }
+
+    /* Input */
+    .input-wrap { position: relative; }
+    .input-wrap svg { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+    input[type=text], input[type=number] {
+      width: 100%;
+      height: 50px;
+      padding: 0 16px 0 45px;
+      border: 1.5px solid var(--line);
+      border-radius: var(--r-md);
+      font-size: 14px;
+      font-family: var(--font);
+      color: var(--ink);
+      background: var(--surface-2);
+      outline: none;
+      transition: border-color .2s, box-shadow .2s, background .2s;
+    }
+    input[type=number] { padding-left: 16px; }
+    input::placeholder { color: #a9b4c6; }
+    input:focus {
+      border-color: var(--brand);
+      background: #fff;
+      box-shadow: 0 0 0 4px rgba(43, 176, 160, .13);
+    }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+    /* Format cards */
+    .formats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 4px; }
+    .fmt {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 15px 14px 14px;
+      border: 1.5px solid var(--line);
+      border-radius: var(--r-md);
+      background: var(--surface-2);
+      cursor: pointer;
+      user-select: none;
+      transition: all .2s var(--ease);
+    }
+    .fmt:hover { border-color: #c7d4e3; transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+    .fmt input { position: absolute; opacity: 0; pointer-events: none; }
+    .fmt .f-icon {
+      width: 34px; height: 34px;
+      display: grid; place-items: center;
+      border-radius: 9px;
+      background: #fff;
+      border: 1px solid var(--line);
+      color: var(--ink-2);
+      font-size: 10px; font-weight: 800; letter-spacing: .03em;
+      transition: all .2s;
+    }
+    .fmt .f-name { font-size: 13px; font-weight: 700; color: var(--ink); }
+    .fmt .f-desc { font-size: 11px; color: var(--muted); line-height: 1.4; }
+    .fmt .tick {
+      position: absolute; top: 11px; right: 11px;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: var(--brand); color: #fff;
+      display: grid; place-items: center;
+      opacity: 0; transform: scale(.6);
+      transition: all .2s var(--ease);
+    }
+    .fmt:has(input:checked) {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+      box-shadow: 0 0 0 3px rgba(43, 176, 160, .1);
+    }
+    .fmt:has(input:checked) .f-icon { color: #fff; background: var(--brand); border-color: var(--brand); }
+    .fmt:has(input:checked) .tick { opacity: 1; transform: scale(1); }
+    .fmt:has(input:focus-visible) { outline: 2px solid var(--brand-2); outline-offset: 2px; }
+
+    /* Options row */
+    .opts {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 18px;
+      margin-top: 26px;
+      padding-top: 24px;
+      border-top: 1px dashed var(--line);
+      align-items: end;
+    }
+    .opts .mini-label { font-size: 12px; font-weight: 600; color: var(--ink-2); margin-bottom: 8px; display: block; }
+    .switch { display: flex; align-items: center; gap: 9px; height: 50px; cursor: pointer; font-size: 13px; color: var(--ink-2); font-weight: 600; }
+    .switch input { position: absolute; opacity: 0; }
+    .switch .track {
+      width: 42px; height: 24px; flex: none;
+      border-radius: 20px; background: #cfd8e4;
+      position: relative; transition: background .2s;
+    }
+    .switch .track::after {
+      content: ""; position: absolute; top: 3px; left: 3px;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2);
+      transition: transform .2s var(--ease);
+    }
+    .switch input:checked + .track { background: var(--brand); }
+    .switch input:checked + .track::after { transform: translateX(18px); }
+    .switch input:focus-visible + .track { outline: 2px solid var(--brand-2); outline-offset: 2px; }
+
+    /* Button */
+    .actions { margin-top: 28px; display: flex; justify-content: center; }
+    button.primary {
+      position: relative;
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      min-width: 210px; height: 52px;
+      border: none; border-radius: 14px;
+      background: linear-gradient(120deg, var(--brand), var(--brand-2));
+      color: #fff; font-size: 15px; font-weight: 700; letter-spacing: .01em;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(43, 176, 160, .3), inset 0 1px 0 rgba(255,255,255,.35);
+      transition: transform .2s var(--ease), box-shadow .2s, opacity .2s;
+    }
+    button.primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(43, 176, 160, .38), inset 0 1px 0 rgba(255,255,255,.35); }
+    button.primary:active:not(:disabled) { transform: translateY(0); }
+    button.primary:focus-visible { outline: 3px solid rgba(91,155,213,.5); outline-offset: 3px; }
+    button.primary:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
+    button.primary .spinner { display: none; width: 17px; height: 17px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+    button.primary.loading .spinner { display: block; }
+    button.primary.loading .btn-label { display: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ============ Progress ============ */
+    .status-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 13px; border-radius: 30px;
+      font-size: 12px; font-weight: 700;
+      background: var(--surface-2); color: var(--muted);
+      border: 1px solid var(--line);
+    }
+    .status-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .status-badge.running { background: var(--brand-2-soft); color: #3b7fbd; border-color: #d4e6f7; }
+    .status-badge.running .dot { animation: pulse 1.2s ease-in-out infinite; }
+    .status-badge.done { background: var(--ok-soft); color: var(--ok); border-color: #c9ecdf; }
+    .status-badge.error { background: var(--danger-soft); color: var(--danger); border-color: #f6d4d4; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+    .stage-text { font-size: 13px; color: var(--ink-2); font-weight: 600; }
+
+    .progress-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+    .progress-top .pct { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--brand-700); }
+    .bar-track { height: 10px; border-radius: 20px; background: var(--line-2); overflow: hidden; position: relative; }
+    .bar-fill {
+      height: 100%; width: 0;
+      border-radius: 20px;
+      background: linear-gradient(90deg, var(--brand), var(--brand-2));
+      background-size: 200% 100%;
+      transition: width .5s var(--ease);
+      position: relative;
+    }
+    .bar-fill::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
+      animation: shimmer 1.8s infinite;
+    }
+    @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+    /* Log terminal */
+    .log-shell {
+      margin-top: 22px;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      overflow: hidden;
+      background: #fbfcfe;
+    }
+    .log-bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 10px 14px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--line);
+    }
+    .log-bar i { width: 9px; height: 9px; border-radius: 50%; display: block; }
+    .log-bar i:nth-child(1) { background: #f0a3a3; }
+    .log-bar i:nth-child(2) { background: #f0d09a; }
+    .log-bar i:nth-child(3) { background: #a7dcbf; }
+    .log-bar span { margin-left: 8px; font-size: 11px; color: var(--muted); font-family: var(--mono); }
+    .logs {
+      padding: 14px 16px;
+      height: 208px; overflow-y: auto;
+      font-family: var(--mono); font-size: 12px; line-height: 1.75;
+      color: var(--ink-2);
+      white-space: pre-wrap; word-break: break-all;
+    }
+    .logs:empty::before { content: "等待任务启动…"; color: #b3bdcc; }
+    .logs::-webkit-scrollbar { width: 8px; }
+    .logs::-webkit-scrollbar-thumb { background: #d8e0ea; border-radius: 8px; }
+    .logs::-webkit-scrollbar-track { background: transparent; }
+
+    /* Downloads */
+    .downloads { margin-top: 20px; display: none; }
+    .downloads .dl-label { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 10px; letter-spacing: .04em; }
+    .dl-list { display: flex; flex-wrap: wrap; gap: 10px; }
+    .dl-list a {
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 10px 16px;
+      border-radius: 11px;
+      background: var(--brand-soft);
+      color: var(--brand-700);
+      text-decoration: none; font-size: 13px; font-weight: 700;
+      border: 1px solid #c9ece6;
+      transition: all .2s var(--ease);
+    }
+    .dl-list a:hover { background: var(--brand); color: #fff; border-color: var(--brand); transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+    .dl-list a svg { flex: none; }
+
+    .errmsg {
+      margin-top: 14px; padding: 12px 15px;
+      border-radius: var(--r-sm);
+      background: var(--danger-soft); color: var(--danger);
+      font-size: 13px; font-weight: 600;
+      display: none;
+    }
+    .errmsg.show { display: block; }
+
+    /* Footer */
+    footer { text-align: center; color: var(--muted); font-size: 12px; padding-top: 8px; }
+    footer kbd { font-family: var(--mono); background: #fff; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; font-size: 11px; color: var(--ink-2); }
+
+    .hidden { display: none !important; }
+
+    /* Responsive */
+    @media (max-width: 720px) {
+      .shell { padding: 0 16px 48px; }
+      header { padding: 36px 0 24px; }
+      .card { padding: 24px 20px; border-radius: var(--r-lg); }
+      .formats { grid-template-columns: repeat(2, 1fr); }
+      .opts { grid-template-columns: 1fr 1fr; }
+      .opts .switch-wrap { grid-column: 1 / -1; }
+    }
+    @media (max-width: 440px) {
+      .formats { grid-template-columns: repeat(2, 1fr); gap: 9px; }
+      .opts { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          <path d="M9 7h7M9 11h5"/>
+        </svg>
+      </span>
+      <span class="brand-name">WEREAD EXPORTER</span>
+    </div>
+    <h1>把微信读书，<span class="grad">带走阅读</span></h1>
+    <p class="lede">粘贴书籍链接，选择格式，一键导出到本地。首次使用会弹出浏览器窗口，请扫码登录。</p>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="cfg-title">
+      <div class="section-head">
+        <span class="step">1</span>
+        <span class="section-title" id="cfg-title">配置导出任务</span>
+      </div>
+      <p class="section-sub">支持阅读器链接、详情页链接，或直接粘贴 book_id。</p>
+
+      <label class="field-label" for="book">书籍链接或 ID</label>
+      <div class="input-wrap">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        <input id="book" type="text" placeholder="https://weread.qq.com/web/reader/..." autocomplete="off" spellcheck="false" />
+      </div>
+      <div class="hint">例如：<code>64b322d0813ab6cf6g015e11</code> 或完整链接</div>
+
+      <label class="field-label" style="margin-top:26px">导出格式（可多选）</label>
+      <div class="formats">
+        <label class="fmt">
+          <input type="checkbox" name="fmt" value="txt" checked />
+          <span class="tick" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <span class="f-icon">TXT</span>
+          <span class="f-name">纯文本</span>
+          <span class="f-desc">通用，体积小</span>
+        </label>
+        <label class="fmt">
+          <input type="checkbox" name="fmt" value="pdf" checked />
+          <span class="tick" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <span class="f-icon">PDF</span>
+          <span class="f-name">PDF 文档</span>
+          <span class="f-desc">保留书中图片</span>
+        </label>
+        <label class="fmt">
+          <input type="checkbox" name="fmt" value="epub" />
+          <span class="tick" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <span class="f-icon">EPUB</span>
+          <span class="f-name">电子书</span>
+          <span class="f-desc">适合手机阅读</span>
+        </label>
+        <label class="fmt">
+          <input type="checkbox" name="fmt" value="mobi" />
+          <span class="tick" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <span class="f-icon">MOBI</span>
+          <span class="f-name">Kindle</span>
+          <span class="f-desc">仅 Linux 支持</span>
+        </label>
+      </div>
+
+      <div class="opts">
+        <div>
+          <label class="mini-label" for="interval">章节间隔（秒）</label>
+          <input id="interval" type="number" value="5" min="1" max="120" />
+        </div>
+        <div>
+          <label class="mini-label" for="timeout">单章超时（秒）</label>
+          <input id="timeout" type="number" value="60" min="10" max="300" />
+        </div>
+        <div class="switch-wrap">
+          <label class="switch" for="force">
+            <input id="force" type="checkbox" />
+            <span class="track" aria-hidden="true"></span>
+            <span>强制重新登录</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="start" class="primary" type="button">
+          <span class="spinner" aria-hidden="true"></span>
+          <span class="btn-label">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:2px"><path d="m5 3 14 9-14 9V3z"/></svg>
+            开始导出
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="panel" aria-live="polite">
+      <div class="section-head" style="margin-bottom:20px">
+        <span class="step">2</span>
+        <span class="section-title">导出进度</span>
+      </div>
+
+      <div class="status-row">
+        <span class="status-badge" id="status"><span class="dot"></span><span class="status-text">准备中</span></span>
+        <span class="stage-text" id="stage">准备中</span>
+      </div>
+
+      <div class="progress-top">
+        <span style="font-size:12px;color:var(--muted);font-weight:600">完成进度</span>
+        <span class="pct" id="pct">0%</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" id="bar"></div></div>
+
+      <div class="log-shell">
+        <div class="log-bar"><i></i><i></i><i></i><span>export.log</span></div>
+        <div class="logs" id="logs"></div>
+      </div>
+
+      <div class="downloads" id="downloads">
+        <div class="dl-label">下载文件</div>
+        <div class="dl-list" id="dl-list"></div>
+      </div>
+
+      <div class="errmsg" id="errmsg"></div>
+    </section>
+  </main>
+
+  <footer>导出任务在本机运行 · 关闭命令行窗口即可停止服务 · <kbd>http://127.0.0.1:8080</kbd></footer>
+</div>
+
+<script>
+  let taskId = null;
+  let timer = null;
+  const $ = (id) => document.getElementById(id);
+
+  function setStatus(status) {
+    const el = $('status');
+    const map = { running: '进行中', done: '已完成', error: '失败' };
+    el.className = 'status-badge ' + status;
+    el.querySelector('.status-text').textContent = map[status] || status;
+  }
+
+  function renderLogs(lines) {
+    if (!lines || !lines.length) return;
+    const box = $('logs');
+    box.textContent = lines.join('\n');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function poll() {
+    if (!taskId) return;
+    try {
+      const r = await fetch('/api/tasks/' + taskId);
+      if (!r.ok) throw new Error('任务查询失败');
+      const t = await r.json();
+      setStatus(t.status);
+      $('bar').style.width = t.progress + '%';
+      $('pct').textContent = t.progress + '%';
+      $('stage').textContent = t.stage || '';
+      renderLogs(t.logs);
+
+      if (t.status === 'error') {
+        const e = $('errmsg');
+        e.textContent = '导出失败：' + (t.error || '未知错误');
+        e.classList.add('show');
+        finish();
+      } else if (t.status === 'done') {
+        $('downloads').style.display = 'block';
+        $('dl-list').innerHTML = t.files.map(f =>
+          '<a href="/api/download/' + encodeURIComponent(f) + '" download>' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>' +
+          f + '</a>'
+        ).join('');
+        finish();
+      }
+    } catch (e) {
+      const box = $('errmsg');
+      box.textContent = e.message;
+      box.classList.add('show');
+    }
+  }
+
+  function finish() {
+    $('start').disabled = false;
+    $('start').classList.remove('loading');
+    if (timer) { clearInterval(timer); timer = null; }
+  }
+
+  $('start').addEventListener('click', async () => {
+    const book = $('book').value.trim();
+    if (!book) { $('book').focus(); alert('请输入书籍链接或 ID'); return; }
+    const formats = Array.from(document.querySelectorAll('input[name=fmt]:checked')).map(x => x.value);
+    if (!formats.length) { alert('至少选择一种格式'); return; }
+
+    const btn = $('start');
+    btn.disabled = true;
+    btn.classList.add('loading');
+    $('errmsg').classList.remove('show');
+    $('errmsg').textContent = '';
+    $('downloads').style.display = 'none';
+    $('dl-list').innerHTML = '';
+    $('panel').classList.remove('hidden');
+    setStatus('running');
+    $('bar').style.width = '0%';
+    $('pct').textContent = '0%';
+    $('stage').textContent = '准备中';
+    $('logs').textContent = '';
+
+    try {
+      const r = await fetch('/api/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          book,
+          formats,
+          force_login: $('force').checked,
+          load_timeout: Number($('timeout').value) || 60,
+          load_interval: Number($('interval').value) || 5,
+        })
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.detail || '启动失败');
+      taskId = data.task_id;
+      if (timer) clearInterval(timer);
+      timer = setInterval(poll, 1200);
+      poll();
+    } catch (e) {
+      const box = $('errmsg');
+      box.textContent = e.message;
+      box.classList.add('show');
+      finish();
+    }
+  });
+</script>
+</body>
+</html>

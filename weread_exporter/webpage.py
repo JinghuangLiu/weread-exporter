@@ -324,6 +324,27 @@ class WeReadWebPage(object):
         """
         )
 
+        # 新版 Chrome 移除了 Network.setRequestInterception，改为在文档加载前直接注入 hook，
+        # 避免依赖网络拦截才能拿到 canvasContextHandler。
+        with open(
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "hook.js"),
+            "r",
+            encoding="utf-8",
+        ) as fp:
+            hook_script = fp.read()
+        await self._page.evaluateOnNewDocument(
+            "() => {\n"
+            + hook_script
+            + "\nwindow.canvasContextHandler = canvasContextHandler;\n}"
+        )
+        await self._page.setCookie(
+            {
+                "url": self.__class__.root_url,
+                "name": "wr_useHorizonReader",
+                "value": "0",
+            }
+        )
+
         await self._page.setViewport(
             {
                 "width": 0,
@@ -608,7 +629,15 @@ class WeReadWebPage(object):
             ),
         ]
         proxy = webproxy.WebProxy(self._page, rules)
-        await proxy.setup_interception()
+        try:
+            await proxy.setup_interception()
+        except Exception as ex:
+            # 新版 Chrome 不再支持 Network.setRequestInterception；
+            # hook 已在 launch 时通过 evaluateOnNewDocument 注入，可降级继续。
+            logging.warning(
+                "[%s] Setup request interception failed, continue without it: %s"
+                % (self.__class__.__name__, ex)
+            )
         # self._page.on("request", self.handle_request)
 
     async def get_markdown(self) -> str:

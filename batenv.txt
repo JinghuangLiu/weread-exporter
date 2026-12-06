@@ -1,0 +1,2 @@
+﻿uvicorn 0.41.0 fastapi 0.133.1
+

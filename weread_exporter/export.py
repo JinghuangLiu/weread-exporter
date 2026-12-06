@@ -181,7 +181,11 @@ class WeReadExporter(object):
         if image_format == "png":
             soup = bs4.BeautifulSoup(raw_html, features="html.parser")
             for img in soup.find_all("img"):
-                src: str = os.path.join(self._save_dir, img.attrs["src"])
+                img_src: str = img.attrs.get("src", "")
+                if img_src.startswith("data:"):
+                    # 内联 base64 图片不是磁盘路径，跳过转换，直接交给 weasyprint 渲染
+                    continue
+                src: str = os.path.join(self._save_dir, img_src)
                 if not src.endswith(".png"):
                     png_path: str = src[:-3] + "png"
                     utils.save_to_png(src, png_path)
